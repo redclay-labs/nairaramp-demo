@@ -5,6 +5,7 @@
 | @nairaramp/core | 0.1.0 | 2026-11-09 |
 | @nairaramp/react | 0.1.0 | 2026-11-09 |
 | @stellar/freighter-api | 6.0.1 | 2026-11-09 |
+| @creit.tech/stellar-wallets-kit | 2.8.0 | 2026-11-29 |
 | next | 16.4.5 | 2026-11-09 |
 | react | 19.3.0 | 2026-11-09 |
 | react-dom | 19.3.0 | 2026-11-09 |
@@ -19,5 +20,6 @@
 | typescript | 5.8.3 | 2026-11-09 |
 | vitest | 5.1.0 | 2026-11-09 |
 | axe-core | 4.14.0 | 2026-11-17 |
+| @playwright/test | 1.65.1 | 2026-11-29 |
 | pnpm | 9.15.9 | 2026-11-09 |
 | node | 24.19.0 | 2026-11-09 |

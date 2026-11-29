@@ -39,3 +39,12 @@ jobs:
         env:
           NEXT_PUBLIC_STELLAR_NETWORK: testnet
           NEXT_PUBLIC_NAIRARAMP_ANCHOR_ID: sdf-testanchor
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E Tests
+        run: pnpm test:e2e
+        env:
+          NEXT_PUBLIC_STELLAR_NETWORK: testnet
+          NEXT_PUBLIC_NAIRARAMP_ANCHOR_ID: sdf-testanchor

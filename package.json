@@ -1,6 +1,6 @@
 {
   "name": "nairaramp-demo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
   "packageManager": "pnpm@9.15.9",
@@ -15,9 +15,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:testnet": "vitest run --config vitest.testnet.config.mts",
+    "test:e2e": "playwright test",
     "verify:testnet": "node scripts/verify-testnet.mjs"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
     "@nairaramp/core": "0.1.0",
     "@nairaramp/react": "0.1.0",
     "@stellar/freighter-api": "6.0.1",
@@ -26,6 +28,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
