@@ -219,3 +219,17 @@
   - `node scripts/verify-testnet.mjs` (live Stellar Testnet): All 7 checks passed (10.9s).
   - `next build`: Passed.
 - **Open issues:** Tracked on GitHub (one-click `changeTrust`, copyable code snippet panel, Nigerian Pidgin i18n toggle, Horizon recent transactions panel, interactive SEP-24 lookup by ID, Stellar Wallets Kit support, Playwright E2E suite).
+
+## 2026-11-29 - v0.3.0: Stellar Wallets Kit Multi-Wallet Support & Playwright E2E Suite
+
+- **What was built:**
+  - `lib/wallet.ts`, `lib/ramp.ts`, `app/components/WalletPanel.tsx`, `app/page.tsx`, `test/wallet-panel.test.tsx`, `test/ramp.test.ts`: Added `@creit.tech/stellar-wallets-kit@2.8.0` alongside Freighter using lazy client-side dynamic imports (`Networks.TESTNET` + `defaultModules()`), wired `walletsKitSigner(getWalletsKitAdapter())` from `@nairaramp/core` in `makeRamp`, enforced Testnet-only checks for both providers, and added unit tests (Closes #4).
+  - `playwright.config.ts`, `e2e/demo.spec.ts`, `.github/workflows/ci.yml`, `package.json`, `.gitignore`, `vitest.config.mts`: Added `@playwright/test@1.65.1` Chromium E2E suite (`pnpm test:e2e`) covering Testnet hydration, wallet provider switching, anchor/asset controls, and mobile 375px layout with >= 44px touch targets; wired Playwright Chromium execution into GitHub Actions CI (Closes #5).
+  - `docs/UPSTREAM-REQUESTS.md`, `VERSIONS.md`, `README.md`, `docs/DECISIONS.md`, `docs/seed-issues.md`: Logged upstream request to `redclay-labs/nairaramp-core` for Nigerian testnet anchors (`iso4217:NGN`), pinned new versions in `VERSIONS.md`, and updated documentation and `package.json` (`0.3.0`).
+- **Commands run with results:**
+  - `eslint`: Passed (0 errors).
+  - `tsc --noEmit`: Passed (0 errors).
+  - `vitest run`: 13 test files, 90 tests passed.
+  - `playwright test` (Chromium): 2 E2E tests passed (26.9s).
+  - `next build`: Passed.
+- **Open issues:** #1, #2, #3, #6, #7 remain open for contributors; Nigerian testnet anchor registration is logged in `docs/UPSTREAM-REQUESTS.md`; Vercel deployment awaits interactive `vercel login && vercel --prod`.

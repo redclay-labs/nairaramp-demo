@@ -108,6 +108,7 @@ ALL LIVE TESTNET CHECKS PASSED in ~10s.
 pnpm lint            # Run ESLint rules
 pnpm typecheck       # Validate TypeScript types without emit
 pnpm test            # Run offline Vitest unit, property, and axe-core a11y tests
+pnpm test:e2e        # Run Chromium Playwright end-to-end browser tests
 pnpm test:testnet    # Run opt-in live integration tests against Stellar Testnet
 pnpm verify:testnet  # Run standalone 2-minute live testnet verification script
 pnpm build           # Run Next.js Turbopack production build
@@ -118,9 +119,8 @@ pnpm build           # Run Next.js Turbopack production build
 ## Known Limitations
 
 - **Testnet only**: Mainnet and Futurenet are rejected at both environment configuration (`lib/config.ts`) and wallet connection (`lib/wallet.ts`).
-- **Testnet anchor fiat currencies**: `@nairaramp/core@0.1.0` currently ships with `sdf-testanchor` (`testanchor.stellar.org`), whose SEP-38 `/info` endpoint advertises `iso4217:USD` and `iso4217:CAD` (not `iso4217:NGN`) and accepts `sep6`/`sep31` quote contexts. The quote calculator dynamically discovers each anchor's supported fiat currencies from `/sep38/info` and automatically prefers `NGN` once Nigerian testnet anchors are registered in `@nairaramp/core`.
-- **Browser wallet**: The interactive UI currently supports Freighter only; multi-wallet support via `@creit.tech/stellar-wallets-kit` is tracked as an open issue.
-- **Browser E2E automation**: Component, Horizon, SEP-38, validation property tests, `axe-core` accessibility tests, and live Node-based testnet integration tests are automated, while full Playwright browser E2E automation is tracked as an open issue.
+- **Testnet anchor fiat currencies**: `@nairaramp/core@0.1.0` currently ships with `sdf-testanchor` (`testanchor.stellar.org`), whose SEP-38 `/info` endpoint advertises `iso4217:USD` and `iso4217:CAD` (not `iso4217:NGN`) and accepts `sep6`/`sep31` quote contexts. The quote calculator dynamically discovers each anchor's supported fiat currencies from `/sep38/info` and automatically prefers `NGN` once Nigerian testnet anchors are registered upstream in `nairaramp-core` (tracked in [`docs/UPSTREAM-REQUESTS.md`](docs/UPSTREAM-REQUESTS.md)).
+- **Hosted deployment**: Deployment steps for Vercel are documented in [`docs/DEPLOY.md`](docs/DEPLOY.md); maintainers can publish a live preview by running `vercel login && vercel --prod`.
 
 ---
 
