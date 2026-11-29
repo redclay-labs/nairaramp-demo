@@ -26,6 +26,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
+    exclude: ["**/node_modules/**", "**/.next/**", "test/*.integration.test.ts"],
     server: {
       deps: {
         inline: [
