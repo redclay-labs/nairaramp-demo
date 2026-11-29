@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { fetchTestnetAccountFunding } from "../../lib/horizon";
 import {
   connect,
   getNetwork,
@@ -89,28 +90,18 @@ export function WalletPanel({
 
     async function checkAccountFunding() {
       setFundingState("checking");
-      try {
-        const response = await fetch(
-          `https://horizon-testnet.stellar.org/accounts/${address}`
-        );
-        if (!mounted) return;
+      const result = await fetchTestnetAccountFunding(address!);
+      if (!mounted) return;
 
-        if (!response.ok) {
-          setFundingState("unfunded");
-          setXlmBalance(null);
-          return;
-        }
-
-        const data = await response.json();
-        const balances: Array<{ asset_type?: string; balance?: string }> =
-          data.balances ?? [];
-        const native = balances.find((b) => b.asset_type === "native");
-        setXlmBalance(native?.balance ?? null);
+      if (result.status === "funded") {
+        setXlmBalance(result.xlmBalance);
         setFundingState("funded");
-      } catch {
-        if (mounted) {
-          setFundingState("error");
-        }
+      } else if (result.status === "unfunded") {
+        setXlmBalance(null);
+        setFundingState("unfunded");
+      } else {
+        setXlmBalance(null);
+        setFundingState("error");
       }
     }
 

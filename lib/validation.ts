@@ -3,7 +3,13 @@ export type AmountValidationResult =
   | { ok: false; error: string };
 
 /**
- * Validates an optional positive numeric amount string.
+ * Stellar amounts have at most 7 decimal places (1 stroop = 0.0000001).
+ */
+export const MAX_STELLAR_DECIMALS = 7;
+
+/**
+ * Validates an optional positive numeric amount string compatible with
+ * Stellar's 7-decimal-place precision (stroops).
  * Empty or whitespace-only input is valid and resolves to `undefined`.
  */
 export function validateOptionalAmount(raw: string): AmountValidationResult {
@@ -19,6 +25,17 @@ export function validateOptionalAmount(raw: string): AmountValidationResult {
     };
   }
 
+  const decimalIndex = trimmed.indexOf(".");
+  if (
+    decimalIndex !== -1 &&
+    trimmed.length - decimalIndex - 1 > MAX_STELLAR_DECIMALS
+  ) {
+    return {
+      ok: false,
+      error: `Amount supports at most ${MAX_STELLAR_DECIMALS} decimal places (Stellar stroop precision).`,
+    };
+  }
+
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed <= 0) {
     return {
@@ -29,4 +46,3 @@ export function validateOptionalAmount(raw: string): AmountValidationResult {
 
   return { ok: true, value: trimmed };
 }
-
