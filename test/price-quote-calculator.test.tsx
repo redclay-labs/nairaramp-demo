@@ -33,8 +33,8 @@ describe("PriceQuoteCalculator component", () => {
       },
     ],
     seps: ["sep10", "sep24", "sep38"],
-    countries: ["NG"],
-    verifiedAt: "2026-11-01T00:00:00Z",
+    countries: [],
+    verifiedAt: "2026-11-01",
   };
 
   beforeEach(() => {
@@ -42,15 +42,30 @@ describe("PriceQuoteCalculator component", () => {
     process.env.NEXT_PUBLIC_STELLAR_NETWORK = "testnet";
     process.env.NEXT_PUBLIC_NAIRARAMP_ANCHOR_ID = "sdf-testanchor";
 
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        assets: [
+          {
+            asset:
+              "stellar:SRT:GCDNJUBQSX7AJWLJACMJ7I4BC3Z47BQUTMHEICZLE6MU4KQBRYG5JY6B",
+          },
+          { asset: "iso4217:USD" },
+          { asset: "iso4217:CAD" },
+        ],
+      }),
+    } as unknown as Response);
+
     mockGetPrice = vi.fn().mockResolvedValue({
-      sellAsset: "iso4217:NGN",
+      sellAsset: "iso4217:USD",
       buyAsset:
         "stellar:SRT:GCDNJUBQSX7AJWLJACMJ7I4BC3Z47BQUTMHEICZLE6MU4KQBRYG5JY6B",
-      sellAmount: "5000",
-      buyAmount: "3.25",
-      price: "1538.46",
-      totalFee: "50",
-      feeAsset: "iso4217:NGN",
+      sellAmount: "10",
+      buyAmount: "9.85",
+      price: "1.015",
+      totalFee: "0.15",
+      feeAsset: "iso4217:USD",
     });
 
     vi.mocked(core.getAnchor).mockReturnValue(sep38Anchor);
@@ -61,6 +76,7 @@ describe("PriceQuoteCalculator component", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   it("renders nothing when disconnected or not on testnet", () => {
@@ -89,23 +105,40 @@ describe("PriceQuoteCalculator component", () => {
     expect(mockGetPrice).not.toHaveBeenCalled();
   });
 
-  it("fetches and displays indicative quote rate, receive amount, and fees", async () => {
+  it("discovers /sep38/info currencies without calling getPrice until user clicks button", async () => {
     render(<PriceQuoteCalculator address={testAddress} isTestnet={true} />);
+
+    const fiatSelect = (await screen.findByLabelText(
+      /Fiat Currency:/i
+    )) as HTMLSelectElement;
+
+    await waitFor(() => {
+      expect(fiatSelect.options).toHaveLength(2);
+      expect(fiatSelect.value).toBe("iso4217:USD");
+    });
+
+    // Must not trigger SEP-10 / getPrice automatically on mount
+    expect(mockGetPrice).not.toHaveBeenCalled();
+
+    const fetchBtn = screen.getByRole("button", {
+      name: /Get indicative quote/i,
+    });
+    fireEvent.click(fetchBtn);
 
     await waitFor(() => {
       expect(mockGetPrice).toHaveBeenCalledWith({
-        sellAsset: "iso4217:NGN",
+        sellAsset: "iso4217:USD",
         buyAsset:
           "stellar:SRT:GCDNJUBQSX7AJWLJACMJ7I4BC3Z47BQUTMHEICZLE6MU4KQBRYG5JY6B",
-        sellAmount: "5000",
-        context: "sep24",
+        sellAmount: "10",
+        context: "sep6",
       });
     });
 
     const summary = await screen.findByTestId("quote-summary");
-    expect(summary.textContent).toContain("3.25 SRT");
-    expect(summary.textContent).toContain("1538.46");
-    expect(summary.textContent).toContain("50 (iso4217:NGN)");
+    expect(summary.textContent).toContain("9.85 SRT");
+    expect(summary.textContent).toContain("1.015");
+    expect(summary.textContent).toContain("0.15 (iso4217:USD)");
   });
 
   it("handles QUOTE_UNAVAILABLE errors gracefully", async () => {
@@ -115,26 +148,78 @@ describe("PriceQuoteCalculator component", () => {
 
     render(<PriceQuoteCalculator address={testAddress} isTestnet={true} />);
 
+    const fetchBtn = await screen.findByRole("button", {
+      name: /Get indicative quote/i,
+    });
+    fireEvent.click(fetchBtn);
+
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("[QUOTE_UNAVAILABLE]");
     expect(alert.textContent).toContain("Pair not supported on testnet");
   });
 
-  it("switches quote direction between buy and sell", async () => {
+  it("switches fiat currency and quote direction between buy and sell", async () => {
     render(<PriceQuoteCalculator address={testAddress} isTestnet={true} />);
+
+    const fiatSelect = (await screen.findByLabelText(
+      /Fiat Currency:/i
+    )) as HTMLSelectElement;
+    await waitFor(() => {
+      expect(fiatSelect.options).toHaveLength(2);
+    });
+
+    fireEvent.change(fiatSelect, { target: { value: "iso4217:CAD" } });
 
     const directionSelect = screen.getByLabelText(/Direction:/i);
     fireEvent.change(directionSelect, { target: { value: "sell_crypto" } });
+
+    const fetchBtn = screen.getByRole("button", {
+      name: /Get indicative quote/i,
+    });
+    fireEvent.click(fetchBtn);
 
     await waitFor(() => {
       expect(mockGetPrice).toHaveBeenCalledWith({
         sellAsset:
           "stellar:SRT:GCDNJUBQSX7AJWLJACMJ7I4BC3Z47BQUTMHEICZLE6MU4KQBRYG5JY6B",
-        buyAsset: "iso4217:NGN",
-        sellAmount: "5000",
-        context: "sep24",
+        buyAsset: "iso4217:CAD",
+        sellAmount: "10",
+        context: "sep6",
       });
     });
   });
-});
 
+  it("uses shared ramp prop when provided instead of creating a duplicate Ramp", async () => {
+    const sharedGetPrice = vi.fn().mockResolvedValue({
+      sellAsset: "iso4217:USD",
+      buyAsset:
+        "stellar:SRT:GCDNJUBQSX7AJWLJACMJ7I4BC3Z47BQUTMHEICZLE6MU4KQBRYG5JY6B",
+      sellAmount: "10",
+      buyAmount: "9.90",
+      price: "1.01",
+      totalFee: "0.10",
+      feeAsset: "iso4217:USD",
+    });
+    const sharedRamp = {
+      getPrice: sharedGetPrice,
+    } as unknown as ReturnType<typeof rampModule.makeRamp>;
+
+    render(
+      <PriceQuoteCalculator
+        address={testAddress}
+        isTestnet={true}
+        ramp={sharedRamp}
+      />
+    );
+
+    const fetchBtn = await screen.findByRole("button", {
+      name: /Get indicative quote/i,
+    });
+    fireEvent.click(fetchBtn);
+
+    await waitFor(() => {
+      expect(sharedGetPrice).toHaveBeenCalledTimes(1);
+    });
+    expect(rampModule.makeRamp).not.toHaveBeenCalled();
+  });
+});

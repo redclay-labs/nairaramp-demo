@@ -13,6 +13,7 @@ export interface WithdrawSectionProps {
   isTestnet?: boolean;
   anchorId?: string;
   assetCode?: string;
+  ramp?: ReturnType<typeof makeRamp> | null;
 }
 
 export function WithdrawSection({
@@ -20,6 +21,7 @@ export function WithdrawSection({
   isTestnet = true,
   anchorId: anchorIdProp,
   assetCode: assetCodeProp,
+  ramp: rampProp,
 }: WithdrawSectionProps) {
   const config = getConfig();
   const anchorId = anchorIdProp ?? (config.ok ? config.anchorId : null);
@@ -42,13 +44,14 @@ export function WithdrawSection({
   }, [anchor, assetCodeProp]);
 
   const ramp = useMemo(() => {
+    if (rampProp) return rampProp;
     if (!address || !isTestnet || !anchorId) return null;
     try {
       return makeRamp(address, anchorId);
     } catch {
       return null;
     }
-  }, [address, isTestnet, anchorId]);
+  }, [rampProp, address, isTestnet, anchorId]);
 
   if (!address || !isTestnet || !config.ok || !asset || !ramp) {
     return null;

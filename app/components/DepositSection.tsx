@@ -5,6 +5,7 @@ import { getAnchor } from "@nairaramp/core";
 import type { TransactionStatus } from "@nairaramp/core";
 import { StatusTimeline, usePayWithNaira } from "@nairaramp/react";
 import { getConfig } from "../../lib/config";
+import { fetchTestnetTrustline } from "../../lib/horizon";
 import { makeRamp } from "../../lib/ramp";
 import { validateOptionalAmount } from "../../lib/validation";
 
@@ -13,6 +14,7 @@ export interface DepositSectionProps {
   isTestnet?: boolean;
   anchorId?: string;
   assetCode?: string;
+  ramp?: ReturnType<typeof makeRamp> | null;
 }
 
 type TrustlineState = "idle" | "checking" | "present" | "missing" | "error";
@@ -22,6 +24,7 @@ export function DepositSection({
   isTestnet = true,
   anchorId: anchorIdProp,
   assetCode: assetCodeProp,
+  ramp: rampProp,
 }: DepositSectionProps) {
   const [amount, setAmount] = useState<string>("");
   const [trustlineState, setTrustlineState] = useState<TrustlineState>("idle");
@@ -48,13 +51,14 @@ export function DepositSection({
   }, [anchor, assetCodeProp]);
 
   const ramp = useMemo(() => {
+    if (rampProp) return rampProp;
     if (!address || !isTestnet || !anchorId) return null;
     try {
       return makeRamp(address, anchorId);
     } catch {
       return null;
     }
-  }, [address, isTestnet, anchorId]);
+  }, [rampProp, address, isTestnet, anchorId]);
 
   useEffect(() => {
     if (!address || !isTestnet || !asset) {
@@ -66,38 +70,13 @@ export function DepositSection({
 
     async function checkTrustline() {
       setTrustlineState("checking");
-      try {
-        const response = await fetch(
-          `https://horizon-testnet.stellar.org/accounts/${address}`
-        );
-
-        if (!mounted) return;
-
-        if (!response.ok) {
-          // Unfunded or non-existent account has no trustline
-          setTrustlineState("missing");
-          return;
-        }
-
-        const accountData = await response.json();
-        const balances: Array<{
-          asset_type?: string;
-          asset_code?: string;
-          asset_issuer?: string;
-        }> = accountData.balances ?? [];
-
-        const hasLine = balances.some(
-          (b) =>
-            b.asset_code === targetAsset.code &&
-            b.asset_issuer === targetAsset.issuer
-        );
-
-        setTrustlineState(hasLine ? "present" : "missing");
-      } catch {
-        if (mounted) {
-          setTrustlineState("error");
-        }
-      }
+      const result = await fetchTestnetTrustline(
+        address!,
+        targetAsset.code,
+        targetAsset.issuer
+      );
+      if (!mounted) return;
+      setTrustlineState(result.status);
     }
 
     void checkTrustline();

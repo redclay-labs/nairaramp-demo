@@ -5,6 +5,11 @@ import { getAnchor, isNairaRampError, NairaRampError } from "@nairaramp/core";
 import type { Quote } from "@nairaramp/core";
 import { getConfig } from "../../lib/config";
 import { makeRamp } from "../../lib/ramp";
+import {
+  DEFAULT_FALLBACK_FIAT_ASSETS,
+  fetchSep38FiatAssets,
+  type Sep38FiatAsset,
+} from "../../lib/sep38";
 import { validateOptionalAmount } from "../../lib/validation";
 
 export interface PriceQuoteCalculatorProps {
@@ -12,6 +17,7 @@ export interface PriceQuoteCalculatorProps {
   isTestnet?: boolean;
   anchorId?: string;
   assetCode?: string;
+  ramp?: ReturnType<typeof makeRamp> | null;
 }
 
 type QuoteDirection = "buy_crypto" | "sell_crypto";
@@ -21,9 +27,17 @@ export function PriceQuoteCalculator({
   isTestnet = true,
   anchorId: anchorIdProp,
   assetCode: assetCodeProp,
+  ramp: rampProp,
 }: PriceQuoteCalculatorProps) {
   const [direction, setDirection] = useState<QuoteDirection>("buy_crypto");
-  const [sellAmount, setSellAmount] = useState<string>("5000");
+  const [sellAmount, setSellAmount] = useState<string>("10");
+  const [fiatAssets, setFiatAssets] = useState<readonly Sep38FiatAsset[]>(
+    DEFAULT_FALLBACK_FIAT_ASSETS
+  );
+  const [selectedFiatId, setSelectedFiatId] = useState<string>(
+    DEFAULT_FALLBACK_FIAT_ASSETS[0].id
+  );
+  const [discoveryNotice, setDiscoveryNotice] = useState<string | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,75 +65,61 @@ export function PriceQuoteCalculator({
   }, [anchor, assetCodeProp]);
 
   const ramp = useMemo(() => {
+    if (rampProp) return rampProp;
     if (!address || !isTestnet || !anchorId) return null;
     try {
       return makeRamp(address, anchorId);
     } catch {
       return null;
     }
-  }, [address, isTestnet, anchorId]);
+  }, [rampProp, address, isTestnet, anchorId]);
 
   const supportsSep38 = Boolean(anchor?.seps?.includes("sep38"));
 
+  // Discover supported ISO-4217 fiat currencies from the anchor's public
+  // /sep38/info endpoint (no SEP-10 authentication required).
   useEffect(() => {
-    if (!address || !isTestnet || !anchor || !asset || !ramp || !supportsSep38) {
+    if (!anchor || !supportsSep38) {
       return;
     }
-
-    const validated = validateOptionalAmount(sellAmount);
-    if (!validated.ok || !validated.value) {
-      return;
-    }
-
-    const activeAmount = validated.value;
-    const stellarAsset = `stellar:${asset.code}:${asset.issuer}`;
-    const fiatAsset = "iso4217:NGN";
-    const sellAsset = direction === "buy_crypto" ? fiatAsset : stellarAsset;
-    const buyAsset = direction === "buy_crypto" ? stellarAsset : fiatAsset;
 
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const result = await ramp.getPrice({
-          sellAsset,
-          buyAsset,
-          sellAmount: activeAmount,
-          context: "sep24",
-        });
-        if (!cancelled) {
-          setQuote(result);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setQuote(null);
-          if (isNairaRampError(err) || err instanceof NairaRampError) {
-            setError(`[${err.code}] ${err.message}`);
-          } else {
-            setError(
-              err instanceof Error
-                ? err.message
-                : "Unable to fetch indicative quote."
-            );
-          }
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+    const homeDomain = anchor.homeDomain;
+
+    async function discoverFiatAssets() {
+      const result = await fetchSep38FiatAssets(homeDomain);
+      if (cancelled) return;
+
+      if (result.ok) {
+        setFiatAssets(result.assets);
+        setSelectedFiatId((current) =>
+          result.assets.some((a) => a.id === current)
+            ? current
+            : result.assets[0].id
+        );
+        setDiscoveryNotice(null);
+      } else {
+        setFiatAssets(DEFAULT_FALLBACK_FIAT_ASSETS);
+        setSelectedFiatId(DEFAULT_FALLBACK_FIAT_ASSETS[0].id);
+        setDiscoveryNotice(
+          `Could not auto-discover SEP-38 fiat currencies from ${homeDomain}; showing default options.`
+        );
       }
-    }, 300);
+    }
+
+    void discoverFiatAssets();
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
-  }, [address, isTestnet, anchor, asset, ramp, supportsSep38, direction, sellAmount]);
+  }, [anchor, supportsSep38]);
 
   if (!address || !isTestnet || !config.ok || !anchor || !asset || !ramp) {
     return null;
   }
+
+  const activeFiat =
+    fiatAssets.find((a) => a.id === selectedFiatId) ?? fiatAssets[0];
 
   const amountValidation = validateOptionalAmount(sellAmount);
   const inlineValidationError =
@@ -128,6 +128,43 @@ export function PriceQuoteCalculator({
       : !amountValidation.ok
         ? amountValidation.error
         : null;
+
+  const handleFetchQuote = async () => {
+    if (!amountValidation.ok || !amountValidation.value) {
+      return;
+    }
+
+    const stellarAsset = `stellar:${asset.code}:${asset.issuer}`;
+    const sellAsset =
+      direction === "buy_crypto" ? activeFiat.id : stellarAsset;
+    const buyAsset =
+      direction === "buy_crypto" ? stellarAsset : activeFiat.id;
+
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await ramp.getPrice({
+        sellAsset,
+        buyAsset,
+        sellAmount: amountValidation.value,
+        context: "sep6",
+      });
+      setQuote(result);
+    } catch (err) {
+      setQuote(null);
+      if (isNairaRampError(err) || err instanceof NairaRampError) {
+        setError(`[${err.code}] ${err.message}`);
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to fetch indicative quote."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <section
@@ -150,6 +187,18 @@ export function PriceQuoteCalculator({
         </p>
       ) : (
         <div>
+          {discoveryNotice && (
+            <p
+              style={{
+                margin: "0 0 0.5rem 0",
+                fontSize: "0.85rem",
+                color: "#666",
+              }}
+            >
+              {discoveryNotice}
+            </p>
+          )}
+
           <div
             style={{
               display: "flex",
@@ -159,6 +208,35 @@ export function PriceQuoteCalculator({
               marginBottom: "0.75rem",
             }}
           >
+            <div>
+              <label
+                htmlFor="quote-fiat"
+                style={{ display: "block", marginBottom: "0.25rem" }}
+              >
+                Fiat Currency:
+              </label>
+              <select
+                id="quote-fiat"
+                value={activeFiat.id}
+                onChange={(e) => {
+                  setQuote(null);
+                  setError(null);
+                  setSelectedFiatId(e.target.value);
+                }}
+                style={{
+                  padding: "0.5rem",
+                  borderRadius: "4px",
+                  border: "1px solid #ccc",
+                }}
+              >
+                {fiatAssets.map((fiat) => (
+                  <option key={fiat.id} value={fiat.id}>
+                    {fiat.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div>
               <label
                 htmlFor="quote-direction"
@@ -180,8 +258,12 @@ export function PriceQuoteCalculator({
                   border: "1px solid #ccc",
                 }}
               >
-                <option value="buy_crypto">Buy {asset.code} with NGN</option>
-                <option value="sell_crypto">Sell {asset.code} for NGN</option>
+                <option value="buy_crypto">
+                  Buy {asset.code} with {activeFiat.code}
+                </option>
+                <option value="sell_crypto">
+                  Sell {asset.code} for {activeFiat.code}
+                </option>
               </select>
             </div>
 
@@ -190,7 +272,8 @@ export function PriceQuoteCalculator({
                 htmlFor="quote-amount"
                 style={{ display: "block", marginBottom: "0.25rem" }}
               >
-                Sell Amount ({direction === "buy_crypto" ? "NGN" : asset.code}):
+                Sell Amount (
+                {direction === "buy_crypto" ? activeFiat.code : asset.code}):
               </label>
               <input
                 id="quote-amount"
@@ -202,14 +285,32 @@ export function PriceQuoteCalculator({
                   setError(null);
                   setSellAmount(e.target.value);
                 }}
-                placeholder="e.g. 5000"
+                placeholder="e.g. 10"
                 style={{
                   padding: "0.5rem",
                   borderRadius: "4px",
                   border: "1px solid #ccc",
-                  width: "180px",
+                  width: "160px",
                 }}
               />
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={handleFetchQuote}
+                disabled={loading || Boolean(inlineValidationError)}
+                style={{
+                  padding: "0.5rem 1rem",
+                  fontSize: "1rem",
+                  cursor:
+                    loading || inlineValidationError
+                      ? "not-allowed"
+                      : "pointer",
+                }}
+              >
+                {loading ? "Fetching quote..." : "Get indicative quote"}
+              </button>
             </div>
           </div>
 
@@ -223,12 +324,6 @@ export function PriceQuoteCalculator({
               }}
             >
               {inlineValidationError}
-            </p>
-          )}
-
-          {loading && (
-            <p style={{ margin: "0.25rem 0", fontSize: "0.875rem", color: "#555" }}>
-              Fetching indicative quote...
             </p>
           )}
 
@@ -259,13 +354,14 @@ export function PriceQuoteCalculator({
             >
               <p style={{ margin: "0 0 0.25rem 0" }}>
                 <strong>Estimated Receive:</strong> {quote.buyAmount}{" "}
-                {direction === "buy_crypto" ? asset.code : "NGN"}
+                {direction === "buy_crypto" ? asset.code : activeFiat.code}
               </p>
               <p style={{ margin: "0 0 0.25rem 0" }}>
                 <strong>Indicative Rate:</strong> {quote.price}
               </p>
               <p style={{ margin: 0 }}>
-                <strong>Estimated Fee:</strong> {quote.totalFee} ({quote.feeAsset})
+                <strong>Estimated Fee:</strong> {quote.totalFee} (
+                {quote.feeAsset})
               </p>
             </div>
           )}
@@ -274,4 +370,3 @@ export function PriceQuoteCalculator({
     </section>
   );
 }
-

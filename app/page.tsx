@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { getAnchor } from "@nairaramp/core";
 import { getConfig } from "../lib/config";
+import { makeRamp } from "../lib/ramp";
 import { AnchorSelector } from "./components/AnchorSelector";
 import { DepositSection } from "./components/DepositSection";
 import { PriceQuoteCalculator } from "./components/PriceQuoteCalculator";
@@ -27,6 +28,19 @@ export default function Home() {
     useState<string>(defaultAnchorId);
   const [selectedAssetCode, setSelectedAssetCode] =
     useState<string>(defaultAssetCode);
+
+  // Share a single Ramp instance across Quote, Deposit, and Withdraw so the
+  // cached SEP-10 JWT token is reused instead of prompting Freighter per section.
+  const sharedRamp = useMemo(() => {
+    if (!config.ok || !address || !isTestnet || !selectedAnchorId) {
+      return null;
+    }
+    try {
+      return makeRamp(address, selectedAnchorId);
+    } catch {
+      return null;
+    }
+  }, [config.ok, address, isTestnet, selectedAnchorId]);
 
   if (!config.ok) {
     return (
@@ -77,18 +91,21 @@ export default function Home() {
         isTestnet={isTestnet}
         anchorId={selectedAnchorId}
         assetCode={selectedAssetCode}
+        ramp={sharedRamp}
       />
       <DepositSection
         address={address}
         isTestnet={isTestnet}
         anchorId={selectedAnchorId}
         assetCode={selectedAssetCode}
+        ramp={sharedRamp}
       />
       <WithdrawSection
         address={address}
         isTestnet={isTestnet}
         anchorId={selectedAnchorId}
         assetCode={selectedAssetCode}
+        ramp={sharedRamp}
       />
     </main>
   );
