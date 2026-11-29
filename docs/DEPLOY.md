@@ -54,8 +54,8 @@ The demo application is strictly testnet-only and enforces dual-layer network va
 3. Connect your wallet or refresh the page.
 4. **Expected Behavior**:
    - `WalletPanel` immediately renders a prominent warning:
-     > **Wrong Network: Freighter is connected to public. Please switch Freighter to Testnet.**
-   - The deposit section (`<DepositSection />`) and withdrawal section (`<WithdrawSection />`) are completely hidden.
+     > **Wrong Network: Freighter must be connected to Stellar Testnet (currently on PUBLIC).**
+   - The quote calculator, deposit section (`<DepositSection />`), and withdrawal section (`<WithdrawSection />`) are completely hidden.
    - Any attempt to trigger deposit or withdrawal flows is blocked.
 5. Switch Freighter back to **Testnet**:
    - The warning banner disappears immediately.

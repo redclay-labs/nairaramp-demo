@@ -4,7 +4,7 @@ This document details the step-by-step verification procedure for testing the Na
 
 ## Prerequisites
 - Freighter browser extension installed.
-- Network switched to **Testnet** (RPC: `https://soroban-testnet.stellar.org`).
+- Network switched to **Testnet** (Horizon Testnet: `https://horizon-testnet.stellar.org`).
 - Account funded with test lumens via Friendbot (`https://laboratory.stellar.org/#account-creator?network=test`).
 - Local app running via `pnpm dev`.
 

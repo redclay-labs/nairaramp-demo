@@ -202,3 +202,20 @@
   - `pnpm test`: 11 test files, 68 tests passed (exit code 0).
   - `pnpm build`: Next.js 16.4.5 production build passed (exit code 0).
 - **Open issues:** Playwright E2E suite (optional Phase 4 item) deferred due to Windows OneDrive symlink constraints; unit, integration, and `axe-core` accessibility suites are complete and passing.
+
+## 2026-11-29 - Stellar Wave Audit & v0.2.0 Substantive Improvements
+
+- **What was built:**
+  - `lib/horizon.ts`, `lib/validation.ts`, `test/horizon.test.ts`, `test/validation.test.ts`: Extracted shared Horizon Testnet account funding and trustline helpers (properly distinguishing HTTP 404 from 5xx/network errors), enforced Stellar 7-decimal stroop precision in `validateOptionalAmount`, and added 400 deterministic property/fuzz test cases plus Horizon failure-path fixtures.
+  - `lib/sep38.ts`, `test/sep38.test.ts`, `app/components/PriceQuoteCalculator.tsx`, `app/page.tsx`, `app/components/DepositSection.tsx`, `app/components/WithdrawSection.tsx`, `test/price-quote-calculator.test.tsx`: Fixed two live Stellar Testnet SEP-38 bugs against `testanchor.stellar.org` (dynamic `/sep38/info` ISO-4217 fiat discovery instead of hardcoded `iso4217:NGN`, and `context: "sep6"` instead of unsupported `context: "sep24"`), switched quote fetching to an explicit button click to prevent unsolicited SEP-10 Freighter popups on wallet connect, and lifted `makeRamp` into `app/page.tsx` so SEP-10 JWTs are cached and shared across Quote, Deposit, and Withdraw sections.
+  - `scripts/verify-testnet.mjs`, `test/testnet.integration.test.ts`, `vitest.testnet.config.mts`, `vitest.config.mts`, `package.json`: Added a standalone 2-minute live Stellar Testnet verification script (`pnpm verify:testnet`) and opt-in Vitest live integration suite (`pnpm test:testnet`) exercising ephemeral keypair generation, Friendbot funding, Horizon Testnet account/trustline lookup, SEP-38 `/info` discovery, SEP-10 authentication, SEP-38 indicative quote, and SEP-24 deposit initiation with zero committed secrets.
+  - `README.md`, `docs/DEPLOY.md`, `docs/MANUAL-TEST.md`, `docs/DECISIONS.md`, `docs/seed-issues.md`: Fixed documentation inaccuracies, added Mermaid architecture & SEP data-flow diagram, documented `<5-minute` live testnet verification with expected output, added honest Known Limitations, and retired 4 already-implemented seed issues.
+  - `package.json`: Bumped version to `0.2.0` for tagged release.
+- **Commands run with results:**
+  - `eslint`: Passed (0 errors).
+  - `tsc --noEmit`: Passed (0 errors).
+  - `vitest run` (offline unit + property + a11y): 13 test files, 87 tests passed.
+  - `vitest run --config vitest.testnet.config.mts` (live Stellar Testnet): 1 test file, 4 tests passed (14.69s).
+  - `node scripts/verify-testnet.mjs` (live Stellar Testnet): All 7 checks passed (10.9s).
+  - `next build`: Passed.
+- **Open issues:** Tracked on GitHub (one-click `changeTrust`, copyable code snippet panel, Nigerian Pidgin i18n toggle, Horizon recent transactions panel, interactive SEP-24 lookup by ID, Stellar Wallets Kit support, Playwright E2E suite).
