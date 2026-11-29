@@ -10,6 +10,9 @@ vi.mock("../lib/wallet", async (importOriginal) => {
     isInstalled: vi.fn(),
     getNetwork: vi.fn(),
     connect: vi.fn(),
+    connectWalletsKit: vi.fn(),
+    getWalletsKitNetwork: vi.fn(),
+    disconnectWalletsKit: vi.fn(),
   };
 });
 
@@ -228,5 +231,89 @@ describe("WalletPanel component", () => {
       ).toBeDefined();
     });
     expect(onNetworkChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("supports switching to Stellar Wallets Kit and connecting on Testnet", async () => {
+    const testAddress = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+
+    vi.mocked(walletModule.isInstalled).mockResolvedValue({
+      ok: true,
+      data: false,
+    });
+    vi.mocked(walletModule.connectWalletsKit).mockResolvedValue({
+      ok: true,
+      data: { address: testAddress },
+    });
+    vi.mocked(walletModule.getWalletsKitNetwork).mockResolvedValue({
+      ok: true,
+      data: { network: "TESTNET", isTestnet: true },
+    });
+
+    const onAddressChange = vi.fn();
+    const onProviderChange = vi.fn();
+    render(
+      <WalletPanel
+        onAddressChange={onAddressChange}
+        onProviderChange={onProviderChange}
+      />
+    );
+
+    const providerSelect = screen.getByLabelText(/Wallet Provider:/i);
+    fireEvent.change(providerSelect, { target: { value: "wallets-kit" } });
+    expect(onProviderChange).toHaveBeenCalledWith("wallets-kit");
+
+    const kitConnectBtn = await screen.findByRole("button", {
+      name: /Connect with Stellar Wallets Kit/i,
+    });
+    fireEvent.click(kitConnectBtn);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(walletModule.shortenAddress(testAddress))
+      ).toBeDefined();
+    });
+    expect(onAddressChange).toHaveBeenLastCalledWith(testAddress);
+  });
+
+  it("rejects non-testnet network when connecting via Stellar Wallets Kit", async () => {
+    const testAddress = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+
+    vi.mocked(walletModule.isInstalled).mockResolvedValue({
+      ok: true,
+      data: false,
+    });
+    vi.mocked(walletModule.connectWalletsKit).mockResolvedValue({
+      ok: true,
+      data: { address: testAddress },
+    });
+    vi.mocked(walletModule.getWalletsKitNetwork).mockResolvedValue({
+      ok: true,
+      data: { network: "PUBLIC", isTestnet: false },
+    });
+
+    const onAddressChange = vi.fn();
+    const onNetworkChange = vi.fn();
+    render(
+      <WalletPanel
+        onAddressChange={onAddressChange}
+        onNetworkChange={onNetworkChange}
+      />
+    );
+
+    const providerSelect = screen.getByLabelText(/Wallet Provider:/i);
+    fireEvent.change(providerSelect, { target: { value: "wallets-kit" } });
+
+    const kitConnectBtn = await screen.findByRole("button", {
+      name: /Connect with Stellar Wallets Kit/i,
+    });
+    fireEvent.click(kitConnectBtn);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Wrong Network: Wallet must be connected to Stellar Testnet/i)
+      ).toBeDefined();
+    });
+    expect(onNetworkChange).toHaveBeenLastCalledWith(false);
+    expect(onAddressChange).not.toHaveBeenCalledWith(testAddress);
   });
 });

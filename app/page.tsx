@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { getAnchor } from "@nairaramp/core";
 import { getConfig } from "../lib/config";
 import { makeRamp } from "../lib/ramp";
+import type { WalletProvider } from "../lib/wallet";
 import { AnchorSelector } from "./components/AnchorSelector";
 import { DepositSection } from "./components/DepositSection";
 import { PriceQuoteCalculator } from "./components/PriceQuoteCalculator";
@@ -24,23 +25,25 @@ export default function Home() {
 
   const [address, setAddress] = useState<string | null>(null);
   const [isTestnet, setIsTestnet] = useState<boolean>(true);
+  const [walletProvider, setWalletProvider] =
+    useState<WalletProvider>("freighter");
   const [selectedAnchorId, setSelectedAnchorId] =
     useState<string>(defaultAnchorId);
   const [selectedAssetCode, setSelectedAssetCode] =
     useState<string>(defaultAssetCode);
 
   // Share a single Ramp instance across Quote, Deposit, and Withdraw so the
-  // cached SEP-10 JWT token is reused instead of prompting Freighter per section.
+  // cached SEP-10 JWT token is reused instead of prompting the wallet per section.
   const sharedRamp = useMemo(() => {
     if (!config.ok || !address || !isTestnet || !selectedAnchorId) {
       return null;
     }
     try {
-      return makeRamp(address, selectedAnchorId);
+      return makeRamp(address, selectedAnchorId, walletProvider);
     } catch {
       return null;
     }
-  }, [config.ok, address, isTestnet, selectedAnchorId]);
+  }, [config.ok, address, isTestnet, selectedAnchorId, walletProvider]);
 
   if (!config.ok) {
     return (
@@ -76,6 +79,7 @@ export default function Home() {
       <WalletPanel
         onAddressChange={setAddress}
         onNetworkChange={setIsTestnet}
+        onProviderChange={setWalletProvider}
       />
       <AnchorSelector
         selectedAnchorId={selectedAnchorId}

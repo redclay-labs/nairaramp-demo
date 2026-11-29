@@ -8,6 +8,7 @@ vi.mock("@nairaramp/core", async (importOriginal) => {
     ...actual,
     createRamp: vi.fn(),
     freighterSigner: vi.fn(),
+    walletsKitSigner: vi.fn(),
   };
 });
 
@@ -83,6 +84,35 @@ describe("lib/ramp", () => {
       network: "testnet",
       anchorId: "custom-anchor",
       signer: mockSigner,
+    });
+  });
+
+  it("uses walletsKitSigner when walletProvider is wallets-kit", () => {
+    process.env.NEXT_PUBLIC_STELLAR_NETWORK = "testnet";
+    process.env.NEXT_PUBLIC_NAIRARAMP_ANCHOR_ID = "sdf-testanchor";
+
+    const mockKitSigner = {
+      getPublicKey: vi.fn(),
+      signTransaction: vi.fn(),
+    };
+    const mockRamp = { anchor: { id: "sdf-testanchor" } } as unknown as core.Ramp;
+
+    vi.mocked(core.walletsKitSigner).mockReturnValue(mockKitSigner);
+    vi.mocked(core.createRamp).mockReturnValue(mockRamp);
+
+    const ramp = makeRamp(
+      "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "sdf-testanchor",
+      "wallets-kit"
+    );
+
+    expect(ramp).toBe(mockRamp);
+    expect(core.walletsKitSigner).toHaveBeenCalledTimes(1);
+    expect(core.freighterSigner).not.toHaveBeenCalled();
+    expect(core.createRamp).toHaveBeenCalledWith({
+      network: "testnet",
+      anchorId: "sdf-testanchor",
+      signer: mockKitSigner,
     });
   });
 });

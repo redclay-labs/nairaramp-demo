@@ -1,13 +1,24 @@
-import { createRamp, freighterSigner, type Ramp } from "@nairaramp/core";
+import {
+  createRamp,
+  freighterSigner,
+  walletsKitSigner,
+  type Ramp,
+} from "@nairaramp/core";
 import { getConfig } from "./config";
+import { getWalletsKitAdapter, type WalletProvider } from "./wallet";
 
 export type { Ramp };
 
 /**
- * Creates a Ramp instance configured for Stellar Testnet using the active Freighter signer.
+ * Creates a Ramp instance configured for Stellar Testnet using the active
+ * wallet signer (Freighter or Stellar Wallets Kit).
  * Enforces testnet-only policy and throws if application configuration is invalid.
  */
-export function makeRamp(address?: string, anchorIdOverride?: string): Ramp {
+export function makeRamp(
+  address?: string,
+  anchorIdOverride?: string,
+  walletProvider: WalletProvider = "freighter"
+): Ramp {
   const config = getConfig();
 
   if (!config.ok) {
@@ -18,10 +29,14 @@ export function makeRamp(address?: string, anchorIdOverride?: string): Ramp {
   void address;
 
   const anchorId = anchorIdOverride?.trim() || config.anchorId;
+  const signer =
+    walletProvider === "wallets-kit"
+      ? walletsKitSigner(getWalletsKitAdapter())
+      : freighterSigner();
 
   return createRamp({
     network: "testnet",
     anchorId,
-    signer: freighterSigner(),
+    signer,
   });
 }
